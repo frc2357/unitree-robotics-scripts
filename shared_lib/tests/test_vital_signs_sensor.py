@@ -9,19 +9,30 @@ from shared_lib import vital_signs_sensor as vss
 from shared_lib.vital_signs_sensor import (
     HDR,
     MAGIC,
+    TARGET_SIZE,
     TLV_HDR,
+    TLV_TARGET_LIST,
     TLV_VITALS,
     VITALS,
     ConfigError,
     PatientStatus,
     VitalSignsSensor,
-    parse_vitals,
+    parse_frame,
 )
 
 
-def make_frame(frame_num=1, vitals=None, pad_to=32):
-    """Build a frame. vitals = (id, bin, breath_dev, heart, breath) or None."""
+def make_frame(frame_num=1, vitals=None, tracks=None, pad_to=32):
+    """Build a frame. vitals = (id, bin, breath_dev, heart, breath) or None.
+
+    tracks = ids listed in the tracker's target list. By default a frame with vitals lists a
+    track with the same id (a present patient); pass tracks=[] for an empty target list.
+    """
+    if tracks is None:
+        tracks = [vitals[0]] if vitals is not None else []
     tlvs = [(7, b"\x00" * 12)]  # an unrelated TLV the parser must skip
+    if tracks:
+        records = [struct.pack("<I27f", tid, *([0.0] * 27)) for tid in tracks]
+        tlvs.append((TLV_TARGET_LIST, b"".join(records)))
     if vitals is not None:
         pid, rbin, dev, heart, breath = vitals
         payload = VITALS.pack(pid, rbin, dev, heart, breath, *([0.0] * 30))
@@ -69,25 +80,34 @@ def feed(sensor, *frames):
 
 
 def test_struct_sizes():
-    assert HDR.size == 40 and VITALS.size == 136
+    assert HDR.size == 40 and VITALS.size == 136 and TARGET_SIZE == 112
     assert make_frame()[:8] == MAGIC
 
 
-def test_parse_vitals_and_none():
-    parsed = parse_vitals(make_frame(5, (1, 12, 0.5, 72.0, 15.0)))
-    frame_num, pid, rbin, dev, heart, breath = parsed
-    assert (frame_num, pid, rbin) == (5, 1, 12)
+def test_parse_frame_vitals_and_tracks():
+    frame_num, tracks, vitals = parse_frame(make_frame(5, (1, 12, 0.5, 72.0, 15.0)))
+    assert (frame_num, tracks) == (5, frozenset({1}))
+    pid, rbin, dev, heart, breath = vitals
+    assert (pid, rbin) == (1, 12)
     assert (dev, heart, breath) == (
         pytest.approx(0.5),
         pytest.approx(72.0),
         pytest.approx(15.0),
     )
-    assert parse_vitals(make_frame(6)) is None
+
+
+def test_parse_frame_without_vitals_or_tracks():
+    assert parse_frame(make_frame(6)) == (6, frozenset(), None)
+
+
+def test_parse_frame_lists_every_track():
+    _, tracks, vitals = parse_frame(make_frame(7, tracks=[0, 3]))
+    assert tracks == frozenset({0, 3}) and vitals is None
 
 
 def test_parse_rejects_truncated():
     with pytest.raises(ValueError):
-        parse_vitals(make_frame(1, (0, 1, 0.5, 70.0, 14.0))[:60])
+        parse_frame(make_frame(1, (0, 1, 0.5, 70.0, 14.0))[:60])
 
 
 def test_read_next_resyncs_after_garbage(sensor):
@@ -256,5 +276,60 @@ def test_silent_board_warns_once(monkeypatch, caplog, cfg):
             assert wait_for(lambda: "no data from the board" in caplog.text)
             time.sleep(0.3)
         assert caplog.text.count("no data from the board") == 1  # not repeated
+    finally:
+        s.stop()
+
+
+# ---- presence: vitals only count while the tracker lists the patient -------------------------
+def test_vitals_without_a_track_are_ignored(sensor):
+    feed(sensor, make_frame(1, (0, 84, 0.2, 60.0, 12.0), tracks=[]))
+    assert sensor.read_next() is None
+
+
+def test_vitals_for_an_untracked_patient_are_ignored(sensor):
+    feed(
+        sensor,
+        make_frame(1, (1, 5, 0.5, 90.0, 20.0), tracks=[0]),  # patient 1 not tracked
+        make_frame(2, (0, 5, 0.5, 60.0, 15.0), tracks=[0]),
+    )
+    assert sensor.read_next() is None
+    assert sensor.read_next().patient_id == 0
+
+
+def test_single_frame_track_dropout_keeps_vitals(sensor):
+    feed(
+        sensor,
+        make_frame(1, (0, 5, 0.5, 60.0, 15.0)),
+        make_frame(
+            2, (0, 5, 0.5, 61.0, 15.0), tracks=[]
+        ),  # one frame without the track
+    )
+    assert sensor.read_next() is not None
+    assert sensor.read_next() is not None  # still inside the grace period
+
+
+def test_vitals_rejected_once_track_gone_beyond_grace(sensor, monkeypatch):
+    monkeypatch.setattr(vss, "TRACK_LOST_AFTER", 0.05)
+    feed(sensor, make_frame(1, (0, 5, 0.5, 60.0, 15.0)))
+    assert sensor.read_next() is not None
+    time.sleep(0.1)
+    feed(sensor, make_frame(2, (0, 5, 0.5, 61.0, 15.0), tracks=[]))
+    assert sensor.read_next() is None
+
+
+def test_empty_room_vitals_do_not_keep_a_patient_alive(cfg, monkeypatch):
+    """Regression: the firmware keeps sending vitals (garbage) after the tracker drops everyone."""
+    monkeypatch.setattr(vss, "TRACK_LOST_AFTER", 0.2)
+    s = VitalSignsSensor(
+        "loop://", "loop://", cfg, stale_after=30.0
+    )  # staleness is not the cause
+    s.start()
+    try:
+        feed(s, make_frame(1, (0, 5, 0.5, 60.0, 15.0)))
+        assert wait_for(lambda: 0 in s.latest())
+        for n in range(2, 30):  # empty room: vitals keep coming, but no track
+            feed(s, make_frame(n, (0, 84, 0.2, 55.0, 10.0), tracks=[]))
+            time.sleep(0.05)
+        assert wait_for(lambda: s.latest() == {})
     finally:
         s.stop()
