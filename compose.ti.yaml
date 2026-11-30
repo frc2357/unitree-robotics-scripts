@@ -27,6 +27,6 @@ services:
       # Radar Toolbox source - edit on the Mac, build in the container. Override with TOOLBOX_DIR=/path
       - ${TOOLBOX_DIR:-${HOME}/ti/radar_toolbox_4_20_00_07}:/toolbox
       # Build script is mounted over the copy baked into the image, so editing it needs no rebuild.
-      - ./ti_awr6843aop_evm/build_3d_people_tracking.sh:/usr/local/bin/build_3d_people_tracking:ro
+      - ./scratch/ti_radar/build_3d_people_tracking.sh:/usr/local/bin/build_3d_people_tracking:ro
       # Build output (.bin, objects, configPkg). Persists between runs, so XDC configuration is reused.
-      - ./ti_awr6843aop_evm/out:/workspace/out
+      - ./scratch/ti_radar/out:/workspace/out

@@ -3,5 +3,8 @@
 *.pytest_cache
 *.ruff_cache
 *.mypy_cache
-sdks
-ti_awr6843aop_evm/out
+*.theia
+# Radar chirp configs copied from TI's Radar Toolbox (TI license, not redistributed here)
+radar_configs/
+scratch/
+.env
