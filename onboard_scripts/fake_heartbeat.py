@@ -1,10 +1,11 @@
+import random
+
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Int32
-import random
 
 
-class HeartbeatPublisher(Node):
+class FakeHeartbeatPublisher(Node):
     def __init__(self):
         super().__init__("heartbeat_node")
         # Create a publisher on the '/victim_heart_rate' topic
@@ -22,7 +23,7 @@ class HeartbeatPublisher(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = HeartbeatPublisher()
+    node = FakeHeartbeatPublisher()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

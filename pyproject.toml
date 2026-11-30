@@ -11,10 +11,11 @@ dependencies = [
     "pyserial>=3.5",
 ]
 
-# Scripts repo, not an installable library: skip setuptools' flat-layout auto-discovery
-# (it errors when several top-level script folders exist).
+# Only shared_lib is a package; the other top-level folders are plain script folders, so
+# list packages explicitly instead of using setuptools' flat-layout auto-discovery (which
+# errors when several top-level folders exist). Tests are not shipped.
 [tool.setuptools]
-packages = []
+packages = ["shared_lib"]
 
 [dependency-groups]
 robot-preinstalled = [
@@ -28,10 +29,15 @@ dev = [
     "mypy>=1.14.1",
     "pytest>=8.3.5",
     "ruff>=0.17.1",
+    "types-pyserial>=3.5.0.20241221",
 ]
 
 [tool.uv.sources]
 unitree-sdk2py = { path = "../unitree_sdk2_python", editable = true }
+
+[tool.pytest.ini_options]
+# Tests live in a tests/ folder next to the code they cover.
+pythonpath = ["onboard_scripts"]
 
 [tool.mypy]
 exclude = [

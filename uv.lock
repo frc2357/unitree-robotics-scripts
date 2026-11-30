@@ -1230,6 +1230,45 @@ wheels = [
 ]
 
 [[package]]
+name = "types-pyserial"
+version = "3.5.0.20241221"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.9'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9e/66/810259f5b3c7ed9d8efb862bb5fc5957971d13d9c6a90f80405a3f3ada62/types_pyserial-3.5.0.20241221.tar.gz", hash = "sha256:712496c57350fa138287948965721e3b955914de4b10ef1ec4b3765895b6dc39", size = 19093, upload-time = "2024-12-21T02:41:34.726Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bc/68/47da07230766544d7617e9048b3477d7b597101dcbc357d5ec606569d029/types_pyserial-3.5.0.20241221-py3-none-any.whl", hash = "sha256:669fa0a4743a888815c24ca948a9ab55be4f822c0ffaac675ba6d3c155fd2b20", size = 24945, upload-time = "2024-12-21T02:41:32.839Z" },
+]
+
+[[package]]
+name = "types-pyserial"
+version = "3.5.0.20251001"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version == '3.9.*'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e2/d4/7afd97ee3e2b4cf5c70e559748f3583f646ff3dbc4a65b26fc51d2aff985/types_pyserial-3.5.0.20251001.tar.gz", hash = "sha256:627a1965c4b874f8b5851dc88c60896696dfd1af0491836c77a60a633dca0ad4", size = 19848, upload-time = "2025-10-01T03:04:17.669Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/78/4d/9437e214780de833165f52728709e8a3130015fe536d4fbb3139f7353b3f/types_pyserial-3.5.0.20251001-py3-none-any.whl", hash = "sha256:334f9f1b5c122dcc3ce6a6142e46450cc80b684032d6ad333362077f191dea23", size = 25331, upload-time = "2025-10-01T03:04:16.555Z" },
+]
+
+[[package]]
+name = "types-pyserial"
+version = "3.5.0.20261122"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15'",
+    "python_full_version >= '3.12' and python_full_version < '3.15'",
+    "python_full_version == '3.11.*'",
+    "python_full_version == '3.10.*'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ef/33/d2a57483263b3b489a1fb47999ac11f5e8b359a3ac92df83a4bfe2587e15/types_pyserial-3.5.0.20261122.tar.gz", hash = "sha256:3dda8073bfe40778ab4b10374a99a25a89d4a20d255e27052479e46e1de82138", size = 21395, upload-time = "2026-11-22T08:59:48.07Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/59/10/99a78beb57b5ad88e33a3dbafeecc3e9811b982be09a0234c602e4aeaa97/types_pyserial-3.5.0.20261122-py3-none-any.whl", hash = "sha256:26c96c7c4c3b0a4bb50f75bb1247c9115d3ea603783b2e3664964c5dcbab205f", size = 25454, upload-time = "2026-11-22T08:59:47.259Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.13.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1274,6 +1313,9 @@ dev = [
     { name = "pytest", version = "8.4.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.9.*'" },
     { name = "pytest", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.10'" },
     { name = "ruff" },
+    { name = "types-pyserial", version = "3.5.0.20241221", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.9'" },
+    { name = "types-pyserial", version = "3.5.0.20251001", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.9.*'" },
+    { name = "types-pyserial", version = "3.5.0.20261122", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.10'" },
 ]
 robot-preinstalled = [
     { name = "cyclonedds" },
@@ -1294,6 +1336,7 @@ dev = [
     { name = "mypy", specifier = ">=1.14.1" },
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "ruff", specifier = ">=0.17.1" },
+    { name = "types-pyserial", specifier = ">=3.5.0.20241221" },
 ]
 robot-preinstalled = [
     { name = "cyclonedds", specifier = "==0.10.2" },

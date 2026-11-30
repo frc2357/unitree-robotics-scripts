@@ -4,6 +4,7 @@ FROM ros:humble-ros-base
 RUN apt-get update && apt-get install -y \
     ros-humble-rosbridge-suite \
     python3-pip \
+    python3-serial \
     nano \
     && rm -rf /var/lib/apt/lists/*
 

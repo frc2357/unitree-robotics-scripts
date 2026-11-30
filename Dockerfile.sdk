@@ -47,9 +47,8 @@ ENV MMWAVE_SDK_TOOLS_INSTALL_PATH=/opt/ti \
     BIOS_INSTALL_PATH=/opt/ti/bios_6_73_01_01/packages \
     DOWNLOAD_FROM_CCS=yes
 
-# Radar Toolbox is bind-mounted at /toolbox, not copied in. Build script for the 3D people tracking demo:
-COPY ti_awr6843aop_evm/build_3d_people_tracking.sh /usr/local/bin/build_3d_people_tracking
-RUN chmod +x /usr/local/bin/build_3d_people_tracking
+# The Radar Toolbox is bind-mounted at /toolbox, not copied in. The build script is mounted by
+# compose.ti.yaml (it lives in the gitignored scratch/ folder), so it is not baked into the image.
 ENV TOOLBOX_DIR=/toolbox
 
 CMD ["/bin/bash"]
