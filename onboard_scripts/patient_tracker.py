@@ -10,7 +10,7 @@ Reads the board with shared_lib.vital_signs_sensor and publishes plain std_msgs 
     patients/patient_<id>/heart_rate   std_msgs/Float32          bpm (only when valid)
     patients/patient_<id>/breath_rate  std_msgs/Float32          breaths/min (only when valid)
 
-How to tell a patient is gone: a patient not detected for `stale_after` seconds drops out of
+How to tell a patient is gone: a patient whose track the radar stops reporting (about 1 s) drops out of
 `patients/active` and their `status` becomes "lost". Status is published every tick for every
 patient ever seen (so a subscriber that connects late, e.g. through rosbridge, still gets an
 authoritative state within one period), and `status` / `active` are also latched
@@ -22,7 +22,7 @@ Run (needs rclpy, pyserial, and shared_lib importable, e.g. PYTHONPATH=<repo roo
       -p cli_port:=/dev/ttyUSB0 -p data_port:=/dev/ttyUSB1 -p cfg_file:=vital_signs_AOP_2m.cfg
 
 Parameters: cli_port, data_port (required); cfg_file (required unless configure:=false);
-configure (default true); publish_rate (Hz, default 1.0); stale_after (s, default 2.0);
+configure (default true); publish_rate (Hz, default 1.0); stale_after (s, default 4.0);
 topic_prefix (default "patients").
 
 The board accepts only ONE configuration per reset; sending it again hangs the board until its
@@ -66,7 +66,7 @@ class PatientTracker(Node):
         self.declare_parameter("cfg_file", "")
         self.declare_parameter("configure", True)
         self.declare_parameter("publish_rate", 1.0)
-        self.declare_parameter("stale_after", 2.0)
+        self.declare_parameter("stale_after", 4.0)
         self.declare_parameter("topic_prefix", "patients")
 
         cli_port = self.get_parameter("cli_port").value

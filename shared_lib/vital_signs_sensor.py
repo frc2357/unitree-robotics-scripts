@@ -6,9 +6,10 @@ vital_signs_sensor.py - read heart / breath rate from the TI AWR6843AOP EVM runn
         while True:
             sensor.latest()   # {patient_id: VitalSigns}; empty => nobody is being measured
 
-A background thread reads the board; `latest()` never blocks. A patient not seen for
-`stale_after` seconds disappears from `latest()` (the firmware just stops sending vitals when
-the track is lost). If the USB device drops, the thread reopens the ports (without resending the cfg).
+A background thread reads the board; `latest()` never blocks. A patient disappears from
+`latest()` about a second after the tracker stops reporting their track (see "Presence" below),
+or `stale_after` seconds after their last vitals reading. If the USB device drops, the thread
+reopens the ports (without resending the cfg).
 
 IMPORTANT: this firmware accepts only ONE configuration per reset. Re-sending the cfg to a
 board that has already been configured leaves it hung (no frames, CLI silent) until its
@@ -21,10 +22,20 @@ Protocol (derived from TI Radar Toolbox 4.20 tools/visualizers/Applications_Visu
   * DATA port @ 921600: afterwards it streams binary frames (little-endian):
       40-byte header: magic 8B, version, totalPacketLen, platform, frameNum, timeCpuCycles,
                       numDetectedObj, numTLVs, subFrameNum (4B each after the magic)
-      then numTLVs x [type 4B][length 4B][payload]; the vitals TLV is type 1040.
+      then numTLVs x [type 4B][length 4B][payload]. Vitals is type 1040; the tracker's target
+      list is type 1010 (112-byte records starting with the uint32 track id).
   * Vitals payload '<2H33f': id, rangeBin, breathDeviation, heartRate, breathRate + two
     15-float waveforms (ignored here).
   Which of the two ports is which depends on the board/OS; swap them if no data arrives.
+
+Presence: the firmware keeps sending vitals even when the room is empty (stuck on a far range
+bin, with random-looking values), so vitals alone cannot say whether anyone is there. When the
+tracker drops a person it simply omits their record from the target list (TLV 1010). So a
+vitals reading is accepted only while its patient id is in the target list (checked every frame,
+with TRACK_LOST_AFTER seconds of grace for single-frame dropouts), and a patient whose track is
+gone for that long is removed. This mirrors TI's GUI, which treats zero tracks as "no patient".
+ASSUMPTION: the vitals `id` equals the tracker's track id (seen so far only with id 0 / track 0;
+check it when a second person is in view).
 
 Interpretation (mirrors TI's GUI, Demo_Classes/vital_signs.py):
   * breathDeviation == 0 -> NO_PATIENT; < 0.02 -> HOLDING_BREATH; otherwise PRESENT
@@ -53,6 +64,9 @@ SERIAL_TIMEOUT = (
     0.6  # seconds a read may block; also how often the reader loop wakes up
 )
 RECONNECT_DELAY = 2.0
+TRACK_LOST_AFTER = (
+    1.0  # seconds a patient's track may be missing before they count as gone
+)
 NO_DATA_WARN_AFTER = 5.0  # seconds without any frame before warning the board is silent
 MEDIAN_WINDOW = 10
 BREATH_DEVIATION_HOLDING = 0.02  # below this the patient is holding their breath
@@ -61,6 +75,8 @@ MAX_PACKET_LEN = 65536  # sanity limit so a corrupt length can't stall a read
 MAGIC = b"\x02\x01\x04\x03\x06\x05\x08\x07"  # starts every frame; used to resync
 HDR = struct.Struct("<Q8I")  # the 40-byte frame header
 TLV_HDR = struct.Struct("<2I")
+TLV_TARGET_LIST = 1010
+TARGET_SIZE = 112  # bytes per target record: uint32 track id + 27 floats
 TLV_VITALS = 1040
 VITALS = struct.Struct("<2H33f")
 
@@ -89,13 +105,18 @@ class VitalSigns:
     timestamp: float  # time.monotonic() when received
 
 
-def parse_vitals(frame: bytes) -> tuple[int, int, int, float, float, float] | None:
-    """Pull the vitals out of a frame.
+def parse_frame(
+    frame: bytes,
+) -> tuple[int, frozenset[int], tuple[int, int, float, float, float] | None]:
+    """Pull the tracked patient ids and the vitals out of a frame.
 
-    Returns (frame_num, patient_id, range_bin, breath_deviation, heart_bpm, breath_rpm),
-    or None if the frame has no vitals TLV. Raises ValueError on a truncated or
+    Returns (frame_num, track_ids, vitals). track_ids are the ids in the target list (empty if
+    the frame has none). vitals is (patient_id, range_bin, breath_deviation, heart_bpm,
+    breath_rpm), or None if the frame has no vitals TLV. Raises ValueError on a truncated or
     inconsistent frame.
     """
+    track_ids: set[int] = set()
+    vitals = None
     try:
         header = HDR.unpack_from(frame)
         frame_num, num_tlvs = header[4], header[7]
@@ -105,15 +126,20 @@ def parse_vitals(frame: bytes) -> tuple[int, int, int, float, float, float] | No
             off += TLV_HDR.size  # t_len counts payload bytes only
             if off + t_len > len(frame):
                 raise ValueError("TLV runs past the end of the frame")
-            if t_type == TLV_VITALS:
+            if t_type == TLV_TARGET_LIST:
+                for i in range(t_len // TARGET_SIZE):
+                    track_ids.add(
+                        struct.unpack_from("<I", frame, off + i * TARGET_SIZE)[0]
+                    )
+            elif t_type == TLV_VITALS:
                 if t_len < VITALS.size:
                     raise ValueError("vitals TLV shorter than expected")
                 v = VITALS.unpack_from(frame, off)
-                return frame_num, v[0], v[1], v[2], v[3], v[4]
+                vitals = (v[0], v[1], v[2], v[3], v[4])
             off += t_len
     except struct.error as e:
         raise ValueError(str(e)) from e
-    return None
+    return frame_num, frozenset(track_ids), vitals
 
 
 class VitalSignsSensor:
@@ -124,7 +150,7 @@ class VitalSignsSensor:
         cli_port: str,
         data_port: str,
         cfg_path: str | None = None,
-        stale_after: float = 2.0,
+        stale_after: float = 4.0,
         configure: bool = True,
     ) -> None:
         """configure=False skips sending the cfg (the board must already be configured and
@@ -145,6 +171,9 @@ class VitalSignsSensor:
         self._cli: serial.Serial | None = None
         self._data: serial.Serial | None = None
         self._heart_hist: dict[int, deque[float]] = {}  # reader thread only
+        self._track_seen: dict[
+            int, float
+        ] = {}  # patient id -> monotonic time its track was last listed
         self._latest: dict[int, VitalSigns] = {}
         self._lock = threading.Lock()  # guards _latest
         self._stop = threading.Event()
@@ -239,15 +268,27 @@ class VitalSignsSensor:
         return MAGIC + rest + body
 
     def read_next(self) -> VitalSigns | None:
-        """Block for the next good frame; None if it had no vitals. Corrupt frames are
-        skipped. Raises TimeoutError if no data arrives."""
+        """Block for the next good frame. Returns a reading if the frame had vitals for a patient
+        the tracker currently lists, else None. Corrupt frames are skipped. Raises TimeoutError
+        if no data arrives."""
         while True:
             try:
-                parsed = parse_vitals(self._read_frame())
+                frame_num, track_ids, vitals = parse_frame(self._read_frame())
                 break
             except ValueError as e:
                 log.debug("skipping bad frame: %s", e)
-        return None if parsed is None else self._interpret(*parsed)
+        now = time.monotonic()
+        for tid in track_ids:
+            self._track_seen[tid] = now
+        if vitals is None or not self._is_tracked(vitals[0], now):
+            return (
+                None  # no vitals, or vitals for a patient the tracker no longer lists
+            )
+        return self._interpret(frame_num, *vitals)
+
+    def _is_tracked(self, patient_id: int, now: float) -> bool:
+        seen = self._track_seen.get(patient_id)
+        return seen is not None and now - seen <= TRACK_LOST_AFTER
 
     def _interpret(
         self,
@@ -330,16 +371,17 @@ class VitalSignsSensor:
             )
 
     def _expire(self) -> None:
-        """Forget patients not seen for stale_after seconds, including their smoothing history."""
+        """Forget patients whose track has been gone for TRACK_LOST_AFTER seconds, or whose
+        last vitals are older than stale_after, including their smoothing history."""
         now = time.monotonic()
         with self._lock:
-            for pid in [
-                p
-                for p, r in self._latest.items()
-                if now - r.timestamp > self._stale_after
-            ]:
-                del self._latest[pid]
-                self._heart_hist.pop(pid, None)
+            for pid, r in list(self._latest.items()):
+                if (
+                    not self._is_tracked(pid, now)
+                    or now - r.timestamp > self._stale_after
+                ):
+                    del self._latest[pid]
+                    self._heart_hist.pop(pid, None)
 
     def latest(self) -> dict[int, VitalSigns]:
         """Current readings by patient id. Empty means nobody is being measured."""

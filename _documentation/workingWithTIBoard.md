@@ -109,3 +109,14 @@ with the Vital Signs firmware (`vital_signs_tracking_6843AOP_demo.bin`). Stand w
 vitals to appear; with nobody in range `patients/active` stays empty. On a Linux machine with the board plugged
 in you can skip the bridge and set `CLI_PORT` / `DATA_PORT` in `.env` instead (see `compose.ros2bridge.yaml`).
 
+### How "patient left the room" is detected
+
+The firmware keeps sending vitals even when the room is empty (stuck on a far range bin, with random-looking
+heart / breath values), so vitals alone can't tell whether anyone is there. When the tracker drops a person it omits
+them from its target list (TLV 1010), so `shared_lib` accepts a vitals reading only while that patient id is in the
+target list, and drops a patient about 1 s after their track disappears (same rule as TI's GUI: zero tracks means no
+patient). Measured on the AWR6843AOP with `vital_signs_AOP_2m.cfg`: the track dropped as soon as the person left the
+tracking box, while vitals kept arriving for the next 75 s. The cfg limits the tracker to one track
+(`trackingCfg 1 2 800 1 ...`: the 4th value is the max number of tracks), so a second person is not picked up until
+that is raised (this needs a board reset and a fresh config).
+
