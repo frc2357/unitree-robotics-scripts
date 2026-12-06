@@ -15,17 +15,6 @@ services:
       # Vital_Signs_With_People_Tracking/chirp_configs/). The node's cfg_file parameter points
       # at /root/ros2_ws/radar_configs/<file>.cfg. The folder must exist on the host.
       - ./radar_configs:/root/ros2_ws/radar_configs:ro
-    devices:
-      # The AWR6843AOP EVM's two serial ports (CLI + data). By default these map harmless
-      # placeholders (/dev/null, /dev/zero: they exist everywhere), so `up` works on a Mac or
-      # any machine without the board. On the machine the board is plugged into (Linux), name the
-      # real ports; check them with `ls /dev/ttyUSB* /dev/ttyACM*`:
-      #   CLI_PORT=/dev/ttyUSB0 DATA_PORT=/dev/ttyUSB1 docker-compose -f compose.ros2bridge.yaml up -d
-      # (or put those two lines in a .env file next to this one). Which port is which depends on
-      # the board; swap them if no data arrives. The host user needs access to the devices
-      # (dialout group). A macOS podman/Docker VM cannot see the Mac's USB serial devices.
-      - "${CLI_PORT:-/dev/null}:${CLI_PORT:-/dev/null}"
-      - "${DATA_PORT:-/dev/zero}:${DATA_PORT:-/dev/zero}"
     ports:
       # Exposes the rosbridge websocket port to your Mac and local network
       - "0.0.0.0:9090:9090"

@@ -107,7 +107,8 @@ reconfiguring an IWR6843 after `sensorStart`.)
 Use `host.docker.internal` instead of `host.containers.internal` with Docker Desktop. The board must be flashed
 with the Vital Signs firmware (`vital_signs_tracking_6843AOP_demo.bin`). Stand within ~2 m of the board for
 vitals to appear; with nobody in range `patients/active` stays empty. On a Linux machine with the board plugged
-in you can skip the bridge and set `CLI_PORT` / `DATA_PORT` in `.env` instead (see `compose.ros2bridge.yaml`).
+in you can skip the bridge: add the board's `/dev/ttyUSB*` ports under `devices:` in `compose.ros2bridge.yaml`
+and pass those paths as `cli_port` / `data_port`.
 
 ### How "patient left the room" is detected
 
