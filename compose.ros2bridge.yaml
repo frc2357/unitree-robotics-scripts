@@ -4,9 +4,17 @@ services:
       context: .
       dockerfile: Dockerfile.ros2bridge
     container_name: ros2_ros2bridge
+    environment:
+      # Lets scripts in onboard_scripts do `import shared_lib...`
+      PYTHONPATH: /root/ros2_ws
     volumes:
       # Maps your local scripts into the container for live editing
       - ./onboard_scripts:/root/ros2_ws/src
+      - ./shared_lib:/root/ros2_ws/shared_lib:ro
+      # Radar chirp .cfg files (gitignored; copy them from TI's Radar Toolbox, e.g.
+      # Vital_Signs_With_People_Tracking/chirp_configs/). The node's cfg_file parameter points
+      # at /root/ros2_ws/radar_configs/<file>.cfg. The folder must exist on the host.
+      - ./radar_configs:/root/ros2_ws/radar_configs:ro
     ports:
       # Exposes the rosbridge websocket port to your Mac and local network
       - "0.0.0.0:9090:9090"

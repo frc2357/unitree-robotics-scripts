@@ -109,7 +109,7 @@ The script performs a 3-step diagnostic check:
 
 5. **Build and Launch the Environment:** Spin up the container to simulate the ROS 2 OS and start the Foxglove bridge. Run this in the directory containing your `docker-compose.yml`:
    ```bash
-   docker-compose up -f compose.foxglove.yaml --build -d
+   docker-compose -f compose.foxglove.yaml up --build -d
    ```
 
 6. **Live Code Editing:** The `onboard_scripts` directory is mounted into the container as a volume. This allows you to edit Python files natively in your Mac/Windows IDE and execute the updated scripts immediately inside the container without needing to rebuild the image.

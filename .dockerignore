@@ -1,0 +1,6 @@
+.venv
+.git
+radar_configs
+*.egg-info
+__pycache__
+scratch

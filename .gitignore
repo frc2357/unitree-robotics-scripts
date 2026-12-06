@@ -3,3 +3,8 @@
 *.pytest_cache
 *.ruff_cache
 *.mypy_cache
+*.theia
+# Radar chirp configs copied from TI's Radar Toolbox (TI license, not redistributed here)
+radar_configs/
+scratch/
+.env
