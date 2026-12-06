@@ -1,7 +1,9 @@
 #include <Arduino.h>
 #include "Seeed_Arduino_mmWave.h"
+#include <HardwareSerial.h>
 
-#define mmWaveSerial Serial1
+//#define mmWaveSerial Serial0
+HardwareSerial mmWaveSerial(0);
 
 SEEED_MR60BHA2 mmWave;
 
@@ -20,7 +22,7 @@ void setup() {
 }
 
 void loop() {
-  if (mmWave.update(500)) {
+  if (mmWave.update(1000)) {
     if (mmWave.getBreathRate(tmpBreathRate)) {
       breathRate = tmpBreathRate;
     }
@@ -28,7 +30,7 @@ void loop() {
       heartRate = tmpHeartRate;
     }
     if (mmWave.getDistance(tmpDistance)) {
-      distance = tmpDistance;
+      distance = tmpDistance / 10;
     }
 
     Serial.printf("Breath Rate: %.0f || Heart Rate: %.0f || Distance: %.2f\n", breathRate, heartRate, distance);
