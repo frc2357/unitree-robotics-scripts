@@ -8,3 +8,4 @@
 radar_configs/
 scratch/
 .env
+__pycache__/
